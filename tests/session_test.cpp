@@ -1406,3 +1406,51 @@ TEST_F(GatewayTest, LightRegisteredAsRelayStaysRelay) {
   ASSERT_EQ(added->channels.size(), 1u);
   EXPECT_EQ(added->channels[0].kind, ChannelKind::Light);
 }
+
+TEST_F(GatewayTest, LastStatesAreRestoredAfterRestart) {
+  int64_t clock = 1'800'000'000;
+  StateCache states(dir_ + "/states.json", [&clock] { return clock; });
+  DeviceDescriptor sensor;
+  sensor.id = "0x0000000000000099";
+  sensor.name = "Drzwi";
+  ChannelSpec contact;
+  contact.kind = ChannelKind::BinarySensor;
+  contact.key = "contact";
+  sensor.channels.push_back(contact);
+  ChannelSpec thermo;
+  thermo.kind = ChannelKind::Thermometer;
+  thermo.key = "temperature";
+  sensor.channels.push_back(thermo);
+
+  gateway_ = std::make_unique<Gateway>(config_, store_.get(), &factory_,
+                                       &backend_, &states);
+  gateway_->onBackendAvailability(true);
+  gateway_->onDeviceList({sensor});
+  gateway_->onChannelState(sensor.id, "contact", ChannelState{1, NAN});
+  ASSERT_TRUE(states.save());
+
+  // After a restart the contact is online with its last state; the
+  // thermometer never reported, so it stays offline.
+  clock += 3600;
+  StateCache reloaded(dir_ + "/states.json", [&clock] { return clock; });
+  reloaded.load();
+  gateway_ = std::make_unique<Gateway>(config_, store_.get(), &factory_,
+                                       &backend_, &reloaded);
+  gateway_->onBackendAvailability(true);
+  gateway_->onDeviceList({sensor});
+  run(20);
+  ASSERT_EQ(gateway_->registeredCount(), 1u);
+  const auto &channels = server_.connections.back()->registrations[0].channels;
+  ASSERT_EQ(channels.size(), 2u);
+  EXPECT_EQ(channels[0].Offline, SUPLA_CHANNEL_OFFLINE_FLAG_ONLINE);
+  EXPECT_EQ(channels[0].value[0], 1);
+  EXPECT_EQ(channels[1].Offline, SUPLA_CHANNEL_OFFLINE_FLAG_OFFLINE);
+
+  // A report from the device wins, also over a later device list.
+  gateway_->onChannelState(sensor.id, "contact", ChannelState{0, NAN});
+  gateway_->onDeviceList({sensor});
+  ASSERT_NE(gateway_->session(sensor.id), nullptr);
+  EXPECT_EQ(gateway_->session(sensor.id)->channelState(0)->primary, 0);
+
+  unlink((dir_ + "/states.json").c_str());
+}

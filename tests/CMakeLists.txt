@@ -9,6 +9,7 @@ add_executable(z2s_tests
   ha_sync_test.cpp
   proto_contract_test.cpp
   identity_store_test.cpp
+  state_cache_test.cpp
   openssl_transport_test.cpp
   z2m_mapper_test.cpp
   z2m_backend_test.cpp

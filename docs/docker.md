@@ -177,7 +177,7 @@ wielkimi literami. Pełna lista: `docker run --rm <obraz> -h`.
 | `Z2S_HA_DISABLE_SUPLA_DUPLICATES` | `false` | wyłączaj w HA duplikaty z discovery Supli ([home-assistant.md](home-assistant.md)) |
 | `Z2S_HA_WEBSOCKET_URL` | | np. `ws://192.168.1.10:8123/api/websocket` (dla `zha` i duplikatów) |
 | `Z2S_HA_TOKEN` | | token dostępu HA |
-| `Z2S_STATE_DIR` | `/data` (w obrazie) | katalog na `identities.json` |
+| `Z2S_STATE_DIR` | `/data` (w obrazie) | katalog na `identities.json` i `states.json` |
 | `TZ` | `Europe/Warsaw` (w obrazie) | strefa czasowa znaczników czasu w logu, nazwa z bazy tz, np. `Europe/London` albo `UTC` |
 | `Z2S_CONFIG` | | ścieżka do opcjonalnego pliku konfiguracji (`.yaml`/`.yml`; inne rozszerzenie = JSON) |
 
@@ -219,6 +219,10 @@ z GUID-ami i kluczami AuthKey wszystkich urządzeń. **Obejmij go kopią
 zapasową.** Bez niego każde urządzenie zarejestruje się w Supli jako nowe.
 Przy przenoszeniu mostka (np. z CLion do kontenera albo z dodatku HA do
 kontenera) skopiuj ten plik, zanim nowa instancja uruchomi się pierwszy raz.
+
+Obok jest `states.json` z ostatnimi stanami kanałów (opis
+w [urzadzenia.md](urzadzenia.md#po-restarcie-mostka)). Nie trzeba go kopiować;
+bez niego czujniki po starcie poczekają na swój pierwszy raport.
 
 ## 7. Rozwiązywanie problemów
 

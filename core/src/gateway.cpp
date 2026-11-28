@@ -53,8 +53,13 @@ DeviceDescriptor withRegisteredLights(const DeviceDescriptor &device,
 }  // namespace
 
 Gateway::Gateway(const GatewayConfig &config, IdentityStore *store,
-                 TransportFactory *factory, Backend *backend)
-    : config_(config), store_(store), factory_(factory), backend_(backend) {}
+                 TransportFactory *factory, Backend *backend,
+                 StateCache *states)
+    : config_(config),
+      store_(store),
+      factory_(factory),
+      backend_(backend),
+      states_(states) {}
 
 bool Gateway::isBridged(const DeviceDescriptor &device) const {
   auto matches = [&device](const std::vector<std::string> &list) {
@@ -115,6 +120,7 @@ void Gateway::onDeviceList(const std::vector<DeviceDescriptor> &devices) {
       if (present) {
         entry.keyToChannel[spec.key] = static_cast<int>(i);
         entry.channelToKey[static_cast<int>(i)] = spec.key;
+        restoreState(entry, static_cast<int>(i), device.id, spec);
       }
     }
 
@@ -145,6 +151,20 @@ void Gateway::onDeviceList(const std::vector<DeviceDescriptor> &devices) {
   }
 }
 
+void Gateway::restoreState(Entry &entry, int channelNumber,
+                           const std::string &deviceId,
+                           const ChannelSpec &spec) {
+  if (states_ == nullptr) return;
+  const ChannelState *current = entry.session->channelState(channelNumber);
+  if (current == nullptr || !isEmpty(*current)) return;
+  if (auto saved = states_->find(deviceId, spec.key)) {
+    Z2S_LOG_DEBUG("[%s] Channel %d: last state restored (%s)",
+                  entry.session->name().c_str(), channelNumber,
+                  spec.key.c_str());
+    entry.session->setChannelState(channelNumber, *saved);
+  }
+}
+
 void Gateway::onChannelState(const std::string &deviceId,
                              const std::string &channelKey,
                              const ChannelState &state) {
@@ -156,6 +176,7 @@ void Gateway::onChannelState(const std::string &deviceId,
                 it->second.session->name().c_str(), keyIt->second,
                 channelKey.c_str());
   it->second.session->setChannelState(keyIt->second, state);
+  if (states_ != nullptr) states_->update(deviceId, channelKey, state);
 }
 
 void Gateway::onChannelAction(const std::string &deviceId,

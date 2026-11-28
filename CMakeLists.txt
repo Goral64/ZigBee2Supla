@@ -47,6 +47,7 @@ add_library(z2s_core STATIC
   core/src/log.cpp
   core/src/channel.cpp
   core/src/identity_store.cpp
+  core/src/state_cache.cpp
   core/src/supla_session.cpp
   core/src/gateway.cpp
   core/src/supla_ca_cert.cpp
