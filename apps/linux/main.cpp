@@ -22,6 +22,7 @@
 #include "z2s/gateway.h"
 #include "z2s/identity_store.h"
 #include "z2s/log.h"
+#include "z2s/state_cache.h"
 #include "zha_backend.h"
 
 namespace {
@@ -118,8 +119,12 @@ int main(int argc, char **argv) {
   } else {
     backend = std::make_unique<z2s::z2m::Z2mBackend>(config.mqtt);
   }
-  z2s::Gateway gateway(config.gateway, &store, &transportFactory,
-                       backend.get());
+  z2s::StateCache states(config.stateDir + "/states.json",
+                         [] { return static_cast<int64_t>(time(nullptr)); });
+  states.load();
+
+  z2s::Gateway gateway(config.gateway, &store, &transportFactory, backend.get(),
+                       &states);
   backend->setListener(&gateway);
   if (!backend->start()) {
     return 1;
@@ -127,6 +132,7 @@ int main(int argc, char **argv) {
   haDuplicates.start();
 
   uint64_t lastStatusMs = monotonicMs();
+  uint64_t lastStatesSaveMs = lastStatusMs;
   size_t lastRegistered = static_cast<size_t>(-1);
   std::vector<pollfd> pfds;
 
@@ -143,6 +149,12 @@ int main(int argc, char **argv) {
     backend->poll();
     uint64_t now = monotonicMs();
     gateway.iterate(now);
+
+    // Every 5 minutes, so that frequent reports do not wear out an SD card.
+    if (now - lastStatesSaveMs >= 5 * 60000) {
+      lastStatesSaveMs = now;
+      states.save();
+    }
 
     if (now - lastStatusMs >= 60000 ||
         (gateway.registeredCount() != lastRegistered &&
@@ -166,5 +178,6 @@ int main(int argc, char **argv) {
   Z2S_LOG_INFO("Stopping");
   haDuplicates.stop();
   backend->stop();
+  states.save();
   return 0;
 }

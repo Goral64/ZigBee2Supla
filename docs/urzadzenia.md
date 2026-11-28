@@ -218,7 +218,7 @@ Ograniczenia:
   działają w urządzeniu jak dotąd,
 * głowice bateryjne nie odpowiadają na pytanie o stan, więc ich termostat
   jest w Supli offline do pierwszego raportu urządzenia (zwykle kilka
-  minut).
+  minut); po restarcie mostka pokazuje ostatni zapisany stan.
 
 ## Bateria i sygnał
 
@@ -249,3 +249,19 @@ wiadomości.
 
 Gdy niedostępny jest sam zigbee2mqtt albo broker MQTT, urządzenia
 pozostają połączone z Suplą, a ich kanały przechodzą w stan offline.
+
+## Po restarcie mostka
+
+zigbee2mqtt domyślnie nie zostawia w brokerze ostatnich stanów urządzeń,
+a czujniki na baterie nie odpowiadają na pytanie o stan. Żeby po
+restarcie mostka nie były w Supli offline aż do swojego raportu
+(kontaktron nawet do otwarcia drzwi), mostek zapisuje ostatni stan
+każdego kanału w `states.json` w katalogu ze stanem (co 5 minut i przy
+zatrzymaniu) i po starcie go odtwarza. Stan starszy niż doba nie jest
+odtwarzany, wtedy kanał czeka na raport. Przekaźniki i tak są pytane
+o stan zaraz po starcie.
+
+Można też włączyć w zigbee2mqtt opcję *retain* dla urządzeń (w ustawieniach
+urządzenia albo `retain: true` w `devices` w `configuration.yaml`). Broker
+trzyma wtedy ostatni stan i mostek dostaje go od razu po połączeniu, także
+gdy `states.json` jest stary albo go nie ma.
