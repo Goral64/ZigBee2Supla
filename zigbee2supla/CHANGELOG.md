@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.4.5
+
+- Po restarcie mostka czujniki od razu pokazują w Supli ostatni stan,
+  zamiast być offline do swojego następnego raportu (kontaktron nawet do
+  otwarcia drzwi). Mostek zapisuje stany w `states.json` obok
+  `identities.json`; stan starszy niż doba nie jest odtwarzany.
+
 ## 0.4.4
 
 - Obraz zbudowany na nowszym Alpine Linux (3.24, na armv7 3.22), bo
