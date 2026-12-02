@@ -71,6 +71,7 @@ expect_no_match "$env" "^Z2S_SUPLA_CA_FILE="
 expect_line "$pkg/.env" \
   "COMPOSE_FILE=docker-compose.yml:docker-compose.zigbee2mqtt.yml:docker-compose.zigbee2mqtt-usb.yml:docker-compose.zigbee2mqtt-usb-adapter.yml"
 expect_line "$pkg/.env" "ZIGBEE2MQTT_SERIAL_ADAPTER=ember"
+expect_no_match "$pkg/.env" "^ZIGBEE2MQTT_SERIAL_BAUDRATE="
 expect_no_match "$pkg/.env" "^ZIGBEE2MQTT_SERIAL_PORT="
 expect_line "$pkg/.env" \
   "ZIGBEE_ADAPTER=$WORK/serial/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus-if00"
@@ -86,7 +87,7 @@ expect_line "$DOCKER_LOG" "$pkg|compose stop zigbee2supla mosquitto zigbee2mqtt"
 
 # Setup again with zigbee2mqtt already configured: its adapter type and
 # channel stay.
-printf '%s\n' 1 svr12.supla.org user@example.com 1 1 5 n |
+printf '%s\n' 1 svr12.supla.org user@example.com 1 1 6 n |
   "$pkg/z2s.sh" setup >/dev/null 2>&1
 expect_line "$pkg/.env" \
   "COMPOSE_FILE=docker-compose.yml:docker-compose.zigbee2mqtt.yml:docker-compose.zigbee2mqtt-usb.yml"
@@ -134,10 +135,11 @@ touch "$sd/supla.sh"
 printf '%s\n' "VOLUME_DATA=./var" \
   "COMPOSE_FILE=docker-compose.yml:docker-compose.standalone.yml" >"$sd/.env"
 pkg=$(new_package sd)
-printf '%s\n' 2 "$sd" admin@example.com 1 1 3 4 n |
+printf '%s\n' 2 "$sd" admin@example.com 1 1 4 4 n |
   "$pkg/z2s.sh" setup >/dev/null 2>&1
 expect_line "$sd/.env" "COMPOSE_FILE=docker-compose.yml:docker-compose.standalone.yml:docker-compose.zigbee2supla.yml:docker-compose.zigbee2mqtt.yml:docker-compose.zigbee2mqtt-usb.yml:docker-compose.zigbee2mqtt-usb-adapter.yml"
 expect_line "$sd/.env" "ZIGBEE2MQTT_SERIAL_ADAPTER=deconz"
+expect_line "$sd/.env" "ZIGBEE2MQTT_SERIAL_BAUDRATE=38400"
 expect_line "$sd/zigbee2mqtt/configuration.yaml" "  channel: 20"
 expect_line "$sd/.env.before-zigbee2supla" \
   "COMPOSE_FILE=docker-compose.yml:docker-compose.standalone.yml"
@@ -161,6 +163,7 @@ expect_line "$sd/.env" "COMPOSE_FILE=docker-compose.yml:docker-compose.standalon
 expect_line "$sd/.env" "ZIGBEE2MQTT_SERIAL_PORT=tcp://192.168.1.50:6638"
 expect_line "$sd/.env" "ZIGBEE2MQTT_SERIAL_ADAPTER=zstack"
 expect_no_match "$sd/.env" "^ZIGBEE_ADAPTER="
+expect_no_match "$sd/.env" "^ZIGBEE2MQTT_SERIAL_BAUDRATE="
 
 # Setup again without own coordinator: zigbee2mqtt leaves COMPOSE_FILE,
 # zigbee2supla is not added twice.

@@ -289,7 +289,9 @@ zigbee2mqtt w kontenerze nie rozpozna sam rodzaju koordynatora USB, więc
 trzeba go podać: `zstack` dla TI CC2652/CC1352 (np. SONOFF ZBDongle-P),
 `ember` dla Silicon Labs EFR32 (np. SONOFF ZBDongle-E, Dongle Max, Home
 Assistant Connect ZBT-1), `deconz` dla ConBee i RaspBee, `zigate` dla
-ZiGate.
+ZiGate. ConBee I, RaspBee i RaspBee II potrzebują jeszcze
+`ZIGBEE2MQTT_SERIAL_BAUDRATE=38400` w `.env`, bo zigbee2mqtt od wersji
+2.14.3 łączy się z deCONZ domyślnie z prędkością 115200.
 
 Koordynator sieciowy ma adres IP i port, zwykle 6638. zigbee2mqtt łączy
 się z nim pod adresem w rodzaju `tcp://192.168.1.50:6638`. Trzeba też znać

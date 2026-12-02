@@ -237,12 +237,14 @@ z2m_data_dir() {
 }
 
 # pick_usb_adapter_type <zigbee2mqtt data dir>: zigbee2mqtt adapter type of
-# the USB coordinator, empty = keep the one in its configuration.yaml.
+# the USB coordinator and, when it needs one, its baud rate, separated by
+# a space; empty = keep the type in its configuration.yaml.
 pick_usb_adapter_type() {
   local options=(
     "TI CC2652/CC1352, np. SONOFF ZBDongle-P"
     "Silicon Labs EFR32, np. SONOFF ZBDongle-E, Dongle Max, Home Assistant Connect ZBT-1"
-    "deCONZ: ConBee II/III, RaspBee"
+    "deCONZ: ConBee II/III"
+    "deCONZ: ConBee I, RaspBee, RaspBee II"
     "ZiGate"
   )
   if [ -f "$1/configuration.yaml" ]; then
@@ -252,7 +254,8 @@ pick_usb_adapter_type() {
     1) echo zstack ;;
     2) echo ember ;;
     3) echo deconz ;;
-    4) echo zigate ;;
+    4) echo deconz 38400 ;;
+    5) echo zigate ;;
     *) echo ;;
   esac
 }
@@ -309,11 +312,12 @@ EOF
 }
 
 # set_coordinator <compose .env> <USB adapter> <network port> <adapter
-# type>: compose files and coordinator settings for OWN_COORDINATOR (USB
-# when the USB adapter is set, network otherwise). For USB an empty type
-# keeps the one zigbee2mqtt has.
+# type> [baud rate]: compose files and coordinator settings for
+# OWN_COORDINATOR (USB when the USB adapter is set, network otherwise). For
+# USB an empty type keeps the one zigbee2mqtt has.
 set_coordinator() {
   local file=$1 adapter=$2 serial_port=$3 serial_adapter=$4
+  local serial_baudrate=${5:-}
   remove_compose_file "$file" docker-compose.zigbee2mqtt-usb.yml
   remove_compose_file "$file" docker-compose.zigbee2mqtt-usb-adapter.yml
   remove_compose_file "$file" docker-compose.zigbee2mqtt-network.yml
@@ -332,17 +336,23 @@ set_coordinator() {
     else
       comment_env "$file" ZIGBEE2MQTT_SERIAL_ADAPTER
     fi
+    if [ -n "$serial_adapter" ] && [ -n "$serial_baudrate" ]; then
+      set_env "$file" ZIGBEE2MQTT_SERIAL_BAUDRATE "$serial_baudrate"
+    else
+      comment_env "$file" ZIGBEE2MQTT_SERIAL_BAUDRATE
+    fi
   else
     add_compose_file "$file" docker-compose.zigbee2mqtt-network.yml
     set_env "$file" ZIGBEE2MQTT_SERIAL_PORT "$serial_port"
     set_env "$file" ZIGBEE2MQTT_SERIAL_ADAPTER "$serial_adapter"
     comment_env "$file" ZIGBEE_ADAPTER
+    comment_env "$file" ZIGBEE2MQTT_SERIAL_BAUDRATE
   fi
 }
 
 cmd_setup() {
   check_docker
-  local where source server='' email adapter='' serial_port='' serial_adapter=''
+  local where source server='' email adapter='' serial_port='' serial_adapter='' serial_baudrate=''
   local env_file sd_env
   local mqtt_host='' mqtt_port=1883 mqtt_user='' mqtt_pass=''
   local ha_url='' ha_token='' ha_duplicates=''
@@ -384,7 +394,7 @@ cmd_setup() {
   if [ "$source" = 1 ]; then
     OWN_COORDINATOR=yes
     adapter=$(pick_adapter)
-    serial_adapter=$(pick_usb_adapter_type "$z2m_data")
+    read -r serial_adapter serial_baudrate <<<"$(pick_usb_adapter_type "$z2m_data")"
   elif [ "$source" = 2 ]; then
     OWN_COORDINATOR=yes
     serial_port="tcp://$(ask "Adres IP koordynatora"):$(ask "Port koordynatora" 6638)"
@@ -433,14 +443,16 @@ cmd_setup() {
     cp docker-compose.zigbee2mqtt.yml docker-compose.zigbee2mqtt-usb.yml \
       docker-compose.zigbee2mqtt-usb-adapter.yml \
       docker-compose.zigbee2mqtt-network.yml "$SUPLA_DOCKER_DIR/"
-    set_coordinator "$sd_env" "$adapter" "$serial_port" "$serial_adapter"
+    set_coordinator "$sd_env" "$adapter" "$serial_port" "$serial_adapter" \
+      "$serial_baudrate"
   else
     MODE=standalone
     SUPLA_DOCKER_DIR=
     env_file=$PKG_DIR/zigbee2supla.env
     [ -f "$env_file" ] || cp zigbee2supla.env.example "$env_file"
     set_env .env COMPOSE_FILE docker-compose.yml
-    set_coordinator .env "$adapter" "$serial_port" "$serial_adapter"
+    set_coordinator .env "$adapter" "$serial_port" "$serial_adapter" \
+      "$serial_baudrate"
     set_env "$env_file" Z2S_SUPLA_SERVER "$server"
     if [ "$where" = 1 ]; then
       set_env "$env_file" Z2S_SUPLA_SECURITY_LEVEL 0
