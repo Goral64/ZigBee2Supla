@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.4.6
+
+- Kreator `z2s.sh` ma osobną opcję dla ConBee I, RaspBee i RaspBee II
+  i ustawia im prędkość portu 38400. zigbee2mqtt od wersji 2.14.3 łączy
+  się z nimi domyślnie z prędkością 115200 i bez tego się nie uruchamia.
+  Ręcznie: `ZIGBEE2MQTT_SERIAL_BAUDRATE=38400` w `.env`. Sam dodatek bez
+  zmian w działaniu.
+
 ## 0.4.5
 
 - Po restarcie mostka czujniki od razu pokazują w Supli ostatni stan,
