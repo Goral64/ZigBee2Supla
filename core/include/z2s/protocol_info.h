@@ -17,10 +17,14 @@ constexpr int kMinProtoVersion = 28;
 // Version used when the configuration does not specify one.
 constexpr int kDefaultProtoVersion = 28;
 
+// Highest protocol version allowed in the configuration. Protocol 30 adds
+// SupLAN and remote channel states, which zigbee2supla does not handle.
+constexpr int kMaxProtoVersion = 29;
+
 // Highest SUPLA_PROTO_VERSION of the vendored supla-common that was reviewed
 // and tested with zigbee2supla. tests/proto_contract_test.cpp fails when
 // third_party/supla-common is updated to a newer protocol, until the new
 // version is reviewed (tests/proto_contract_test.cpp).
-constexpr int kReviewedProtoVersion = 29;
+constexpr int kReviewedProtoVersion = 30;
 
 }  // namespace z2s

@@ -97,6 +97,8 @@ const char *resultCodeToString(int resultCode) {
       return "OK (restart requested)";
     case SUPLA_RESULTCODE_IDENTIFY_REQUESTED:
       return "OK (identify requested)";
+    case SUPLA_RESULTCODE_TLS_REQUIRED:
+      return "server requires an encrypted connection";
   }
   return "unknown result code";
 }
