@@ -187,6 +187,10 @@ TEST_F(ConfigTest, Validation) {
   EXPECT_FALSE(load("", &config, &error));
   EXPECT_NE(error.find("supla_proto_version"), std::string::npos);
 
+  env_["Z2S_SUPLA_PROTO_VERSION"] = "30";
+  EXPECT_FALSE(load("", &config, &error));
+  EXPECT_NE(error.find("supla_proto_version"), std::string::npos);
+
   EXPECT_FALSE(load(dir_ + "/missing.json", &config, &error));
 }
 

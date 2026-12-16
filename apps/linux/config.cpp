@@ -321,10 +321,10 @@ bool loadConfig(const std::string &path, const EnvLookup &env,
     return false;
   }
   if (config->gateway.supla.protoVersion < kMinProtoVersion ||
-      config->gateway.supla.protoVersion > SUPLA_PROTO_VERSION) {
+      config->gateway.supla.protoVersion > kMaxProtoVersion) {
     *error = "supla_proto_version must be between " +
              std::to_string(kMinProtoVersion) + " and " +
-             std::to_string(SUPLA_PROTO_VERSION);
+             std::to_string(kMaxProtoVersion);
     return false;
   }
   if (config->tls.securityLevel < 0 || config->tls.securityLevel > 3) {
