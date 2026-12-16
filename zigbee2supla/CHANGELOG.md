@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.4.7
+
+- Protokół Supli zaktualizowany do wersji z supla-device v26.12. Mostek
+  działa jak dotąd (domyślnie protokół 28), w logu jest czytelny opis
+  błędu, gdy serwer wymaga szyfrowanego połączenia.
+
 ## 0.4.6
 
 - Kreator `z2s.sh` ma osobną opcję dla ConBee I, RaspBee i RaspBee II
