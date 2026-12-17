@@ -49,6 +49,7 @@ const std::vector<Option> &options() {
       {"connect_interval_ms", OptionType::Int},
       {"include", OptionType::List},
       {"exclude", OptionType::List},
+      {"thermostat_sensors", OptionType::List},
       {"state_dir", OptionType::String},
       {"log_level", OptionType::String},
       {"ha_disable_supla_duplicates", OptionType::Bool},
@@ -296,6 +297,20 @@ bool loadConfig(const std::string &path, const EnvLookup &env,
     config->gateway.connectIntervalMs = j.value("connect_interval_ms", 250);
     config->gateway.include = j.value("include", std::vector<std::string>{});
     config->gateway.exclude = j.value("exclude", std::vector<std::string>{});
+    for (const auto &entry :
+         j.value("thermostat_sensors", std::vector<std::string>{})) {
+      size_t eq = entry.find('=');
+      std::string thermostat =
+          eq == std::string::npos ? "" : trim(entry.substr(0, eq));
+      std::string sensor =
+          eq == std::string::npos ? "" : trim(entry.substr(eq + 1));
+      if (thermostat.empty() || sensor.empty()) {
+        *error = "thermostat_sensors: expected 'thermostat=sensor', got '" +
+                 entry + "'";
+        return false;
+      }
+      config->mqtt.thermostatSensors.emplace_back(thermostat, sensor);
+    }
 
     config->stateDir = j.value("state_dir", ".");
     config->logLevel = j.value("log_level", "info");

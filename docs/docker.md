@@ -172,6 +172,7 @@ wielkimi literami. Pełna lista: `docker run --rm <obraz> -h`.
 | `Z2S_MQTT_CLIENT_ID` | `zigbee2supla-<nazwa hosta>` | identyfikator klienta MQTT; dwie instancje przy jednym brokerze muszą mieć różne |
 | `Z2S_Z2M_BASE_TOPIC` | `zigbee2mqtt` | temat bazowy zigbee2mqtt |
 | `Z2S_INCLUDE`, `Z2S_EXCLUDE` | | listy urządzeń (IEEE lub nazwa) **oddzielone przecinkami** |
+| `Z2S_THERMOSTAT_SENSORS` | | pary `głowica=czujnik` oddzielone przecinkami, np. `Głowica salon=Czujnik salon,Głowica sypialnia=Czujnik sypialnia` ([urzadzenia.md](urzadzenia.md#temperatura-z-czujnika-w-pokoju)) |
 | `Z2S_MAX_PARALLEL_CONNECTS` | `4` | ile urządzeń łączy się jednocześnie |
 | `Z2S_LOG_LEVEL` | `info` | `error`, `warning`, `info`, `debug`, `verbose` |
 | `Z2S_HA_DISABLE_SUPLA_DUPLICATES` | `false` | wyłączaj w HA duplikaty z discovery Supli ([home-assistant.md](home-assistant.md)) |

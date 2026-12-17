@@ -36,6 +36,7 @@ options:
   ha_disable_supla_duplicates: true
   include: []
   exclude: []
+  thermostat_sensors: []
 schema:
   source: list(z2m|zha)
   supla_server: str
@@ -55,4 +56,6 @@ schema:
   include:
     - str?
   exclude:
+    - str?
+  thermostat_sensors:
     - str?

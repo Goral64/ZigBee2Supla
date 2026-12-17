@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#include <chrono>
 #include <deque>
 #include <map>
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "z2m_mapper.h"
 #include "z2s/backend.h"
@@ -21,6 +24,9 @@ struct MqttConfig {
   std::string password;
   std::string clientId = "zigbee2supla";
   std::string baseTopic = "zigbee2mqtt";
+  // Thermostats taking the room temperature from another sensor:
+  // (thermostat, sensor), each a friendly name or an IEEE address.
+  std::vector<std::pair<std::string, std::string>> thermostatSensors;
 };
 
 // Backend using an existing zigbee2mqtt installation through MQTT.
@@ -67,6 +73,11 @@ class Z2mBackend : public Backend {
   void handleDeviceState(const std::string &friendlyName,
                          const std::string &payload, bool live);
   void notifyBackendAvailability();
+  // IEEE address of a device given by friendly name or IEEE, or "".
+  std::string findDevice(const std::string &nameOrIeee) const;
+  void resolveThermostatSensors();
+  void passTemperature(const std::string &sensorId,
+                       const nlohmann::json &state);
 
   MqttConfig config_;
   BackendListener *listener_ = nullptr;
@@ -82,6 +93,14 @@ class Z2mBackend : public Backend {
   std::map<std::string, std::string> friendlyNameToId_;  // name -> IEEE
   std::map<std::string, std::string> lastState_;         // name -> payload
   std::map<std::string, bool> lastAvailability_;         // name -> online
+  // Sensor IEEE -> IEEE of the thermostats taking its temperature.
+  std::map<std::string, std::vector<std::string>> sensorThermostats_;
+  struct SentTemperature {
+    std::string payload;
+    std::chrono::steady_clock::time_point at;
+  };
+  // Thermostat IEEE -> the last temperature sent to it.
+  std::map<std::string, SentTemperature> sentTemperatures_;
 };
 
 }  // namespace z2s::z2m

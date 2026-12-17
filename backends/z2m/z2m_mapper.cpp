@@ -265,6 +265,75 @@ void findRelayTimer(const std::vector<Feature> &features, int relayCount,
   b->spec.countdownMaxMs = static_cast<uint32_t>(max) * unit;
 }
 
+// Polish names of siren sounds (SONOFF SNZB-09P), for channel captions.
+// Sounds missing here are shown by their zigbee2mqtt name.
+const char *sirenSoundName(const std::string &sound) {
+  static const std::map<std::string, const char *> kNames = {
+      {"siren_classic", "syrena klasyczna"},
+      {"siren_steady", "syrena ciągła"},
+      {"siren_rising", "syrena narastająca"},
+      {"siren_warning", "syrena ostrzegawcza"},
+      {"siren_rapid", "syrena szybka"},
+      {"siren_emergency", "syrena alarmowa"},
+      {"tone_chirp", "ćwierkanie"},
+      {"tone_hi_lo", "ton dwutonowy"},
+      {"tone_intermittent", "ton przerywany"},
+      {"tone_pulse", "ton pulsujący"},
+      {"chime_doorbell", "dzwonek do drzwi"},
+      {"chime_classic_clock", "zegar klasyczny"},
+      {"chime_electronic_clock", "zegar elektroniczny"},
+      {"chime_bright", "gong jasny"},
+      {"chime_soft", "gong łagodny"},
+  };
+  auto it = kNames.find(sound);
+  return it == kNames.end() ? nullptr : it->second;
+}
+
+// Sirens turned on with a settable-only "siren_on" (SONOFF SNZB-09P): one
+// relay playing the sound set on the device, and one relay for every sound
+// of "alarm_sound_type", which sets that sound before turning the siren on.
+// Supla scenes and reactions can only turn channels on and off, so a channel
+// per sound is the way to play different sounds from them.
+void addSirenBindings(const std::vector<Feature> &features,
+                      std::vector<Binding> *out) {
+  const json *siren = nullptr;
+  const json *sounds = nullptr;
+  for (const auto &f : features) {
+    const json &def = *f.def;
+    if (!f.parentType.empty() || !(access(def) & kAccessSet)) continue;
+    const std::string property = def.value("property", "");
+    if (property == "siren_on" && def.value("type", "") == "binary") {
+      siren = &def;
+    } else if (property == "alarm_sound_type" &&
+               def.value("type", "") == "enum" && def.contains("values") &&
+               def["values"].is_array()) {
+      sounds = &def;
+    }
+  }
+  if (siren == nullptr) return;
+  Binding b;
+  b.spec.kind = ChannelKind::Relay;
+  b.spec.key = "siren_on";
+  b.spec.defaultFunction = SUPLA_CHANNELFNC_POWERSWITCH;
+  b.spec.caption = "syrena";
+  b.property = "siren_on";
+  b.valueOn = siren->value("value_on", json("ON"));
+  b.valueOff = siren->value("value_off", json("OFF"));
+  if (sounds != nullptr) b.soundProperty = "alarm_sound_type";
+  out->push_back(b);
+  if (sounds == nullptr) return;
+  for (const auto &value : (*sounds)["values"]) {
+    if (!value.is_string() || value.get<std::string>().empty()) continue;
+    const std::string sound = value;
+    Binding s = b;
+    s.spec.key = "siren_on:" + sound;
+    const char *name = sirenSoundName(sound);
+    s.spec.caption = std::string("syrena: ") + (name ? name : sound.c_str());
+    s.sound = sound;
+    out->push_back(s);
+  }
+}
+
 // Measurements shown as general purpose measurement channels: zigbee2mqtt
 // property (= expose name), required unit (also the unit shown in Supla),
 // caption and number of decimal places.
@@ -650,13 +719,30 @@ std::optional<std::pair<Binding, Binding>> thermostatBindings(
   if (climateFeature(climate, "running_state") != nullptr) {
     b.runningProperty = "running_state";
   }
+  const json *externalInput = nullptr;
+  const json *sensorSelect = nullptr;
   for (const auto &f : features) {
     const json &def = *f.def;
-    if (f.parentType.empty() && def.value("property", "") == "position" &&
-        def.value("type", "") == "numeric" && def.value("unit", "") == "%" &&
-        (access(def) & kAccessState)) {
+    if (!f.parentType.empty()) continue;
+    const std::string property = def.value("property", "");
+    if (property == "position" && def.value("type", "") == "numeric" &&
+        def.value("unit", "") == "%" && (access(def) & kAccessState)) {
       b.valveProperty = "position";
+    } else if (property == "external_temperature_input" &&
+               def.value("type", "") == "numeric" &&
+               (access(def) & kAccessSet)) {
+      externalInput = &def;
+    } else if (property == "sensor" && def.value("type", "") == "enum" &&
+               (access(def) & kAccessSet) && hasEnumValue(def, "external")) {
+      sensorSelect = &def;
     }
+  }
+  // Aqara SRTS-A01 and other heads taking the temperature from a remote
+  // sensor.
+  if (externalInput != nullptr && sensorSelect != nullptr) {
+    b.externalTemperatureProperty = "external_temperature_input";
+    b.sensorSelectProperty = "sensor";
+    b.sensorSelectExternal = "external";
   }
   return std::make_pair(thermometer, b);
 }
@@ -836,6 +922,7 @@ std::optional<Device> parseDevice(const json &dev) {
     device.bindings.push_back(b);
   }
 
+  addSirenBindings(features, &device.bindings);
   addEnergyBindings(features, reportsBattery, &device.bindings);
   addMeasurementBindings(features, &device.bindings);
   addValveAlarmBindings(features, &device.bindings);
@@ -911,6 +998,16 @@ std::vector<std::pair<std::string, ChannelState>> extractStates(
     switch (b.spec.kind) {
       case ChannelKind::Relay:
       case ChannelKind::BinarySensor: {
+        if (b.spec.kind == ChannelKind::Relay && b.property == "siren_on") {
+          // zigbee2mqtt publishes "siren_on" only after the siren sounded
+          // once: no value means it is off.
+          bool on = payload.value(b.property, json()) == b.valueOn;
+          if (on && !b.sound.empty()) {
+            on = payload.value(b.soundProperty, json()) == b.sound;
+          }
+          state.primary = on ? 1 : 0;
+          break;
+        }
         if (!payload.contains(b.property)) continue;
         const json &v = payload[b.property];
         if (!b.enumOnWords.empty()) {
@@ -1129,6 +1226,12 @@ std::vector<json> buildCommand(const Device &device,
     bool on = command.type == ChannelCommand::Type::TurnOn;
     json state = json::object();
     state[b.property] = on ? b.valueOn : b.valueOff;
+    if (on && !b.sound.empty()) {
+      // One message: zigbee2mqtt applies its properties in order, and keys
+      // are written sorted, so "alarm_sound_type" goes before "siren_on".
+      state[b.soundProperty] = b.sound;
+      return {state};
+    }
     if (!on || command.durationMs == 0 || b.timerProperty.empty() ||
         b.timerUnitMs == 0) {
       return {state};
@@ -1139,6 +1242,33 @@ std::vector<json> buildCommand(const Device &device,
     return {state, timer};
   }
   return {};
+}
+
+const Binding *externalTemperatureBinding(const Device &device) {
+  for (const auto &b : device.bindings) {
+    if (b.spec.kind == ChannelKind::Thermostat &&
+        !b.externalTemperatureProperty.empty()) {
+      return &b;
+    }
+  }
+  return nullptr;
+}
+
+std::optional<json> buildExternalTemperature(const Device &thermostat,
+                                             double temperature,
+                                             const json &thermostatState) {
+  const Binding *b = externalTemperatureBinding(thermostat);
+  if (b == nullptr || std::isnan(temperature)) return std::nullopt;
+  json set = json::object();
+  // Keys are written sorted: the temperature goes before switching the
+  // sensor, as some devices require.
+  set[b->externalTemperatureProperty] = std::round(temperature * 10) / 10;
+  if (!thermostatState.is_object() ||
+      thermostatState.value(b->sensorSelectProperty, json()) !=
+          b->sensorSelectExternal) {
+    set[b->sensorSelectProperty] = b->sensorSelectExternal;
+  }
+  return set;
 }
 
 std::optional<bool> parseAvailability(const std::string &payload) {
