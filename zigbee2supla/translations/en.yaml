@@ -1,0 +1,66 @@
+configuration:
+  source:
+    name: Device source
+    description: >-
+      z2m – zigbee2mqtt, zha – ZHA in Home Assistant.
+  supla_server:
+    name: Supla server
+    description: >-
+      Server address, e.g. svr12.supla.org (shown in Supla Cloud), or the
+      address of your own server.
+  supla_email:
+    name: Supla account e-mail
+  supla_security_level:
+    name: Server certificate check
+    description: >-
+      0 – Supla Cloud. 3 – own server (supla-docker), certificate pinned from
+      "Certificate file". 1 – other CA, 2 – no check (trusted network only).
+  supla_ca_file:
+    name: Certificate file
+    description: >-
+      Path to a PEM file for levels 1 and 3, e.g. /config/supla-server.crt
+      (add-on directory in /addon_configs).
+  supla_port:
+    name: Supla server port
+    description: Default 2016.
+  z2m_base_topic:
+    name: zigbee2mqtt base topic
+    description: Default zigbee2mqtt.
+  mqtt_host:
+    name: MQTT broker
+    description: >-
+      Empty = broker of the Mosquitto add-on. Fill in only for another broker.
+  mqtt_port:
+    name: MQTT broker port
+  mqtt_username:
+    name: MQTT user
+  mqtt_password:
+    name: MQTT password
+  mqtt_client_id:
+    name: MQTT client id
+    description: >-
+      Change only when two bridges use the same broker.
+  max_parallel_connects:
+    name: Parallel connections
+    description: How many devices connect to Supla at the same time.
+  log_level:
+    name: Log level
+  ha_disable_supla_duplicates:
+    name: Disable Supla duplicates
+    description: >-
+      With MQTT enabled in Supla Cloud, devices reach Home Assistant a second
+      time, as Supla devices. The bridge disables those copies.
+  include:
+    name: Only these devices
+    description: >-
+      Names from zigbee2mqtt/ZHA or IEEE addresses, one per entry. Empty list
+      = all.
+  exclude:
+    name: Skipped devices
+    description: Names or IEEE addresses, one per entry.
+  thermostat_sensors:
+    name: Radiator heads with a room sensor
+    description: >-
+      One pair per entry: head=sensor, e.g. Living room head=Living room
+      sensor. Names exactly as in zigbee2mqtt, or IEEE addresses.
+      zigbee2mqtt only.

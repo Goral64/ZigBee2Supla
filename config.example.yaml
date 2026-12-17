@@ -34,3 +34,9 @@ include: []
 
 # Te urządzenia są pomijane.
 exclude: []
+
+# Głowice, które biorą temperaturę z czujnika w pokoju: głowica=czujnik
+# (nazwy z zigbee2mqtt albo adresy IEEE). Tylko zigbee2mqtt, opis:
+# docs/urzadzenia.md.
+thermostat_sensors: []
+#  - Głowica salon=Czujnik salon
