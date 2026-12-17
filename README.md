@@ -138,6 +138,7 @@ wartość z pliku (np. hasło z sekretu Dockera).
 | `state_dir` | `.` | katalog na `identities.json` i `states.json` (Docker: `/data`) |
 | `include` | `[]` | tylko te urządzenia (nazwa urządzenia albo adres IEEE, np. `0xa4c13875213845e3` albo `A4:C1:38:75:21:38:45:E3`); pusta lista = wszystkie |
 | `exclude` | `[]` | te urządzenia są pomijane |
+| `thermostat_sensors` | `[]` | głowice, które biorą temperaturę z czujnika w pokoju, jako `głowica=czujnik` (nazwy albo adresy IEEE), np. `Głowica salon=Czujnik salon`; tylko zigbee2mqtt, opis w [docs/urzadzenia.md](docs/urzadzenia.md#temperatura-z-czujnika-w-pokoju) |
 | `max_parallel_connects` | `4` | ile urządzeń łączy się z Suplą jednocześnie |
 | `log_level` | `info` | `error`, `warning`, `info`, `debug`, `verbose` |
 | `ha_disable_supla_duplicates` | `false` | wyłączaj w HA duplikaty z discovery Supli ([docs/home-assistant.md](docs/home-assistant.md)); w dodatku HA domyślnie włączone |

@@ -263,3 +263,30 @@ TEST_F(ConfigTest, InvalidYamlIsReported) {
   EXPECT_FALSE(load(writeFile("f.yaml", ""), &config, &error));
   EXPECT_NE(error.find("supla_server"), std::string::npos);
 }
+
+TEST_F(ConfigTest, ThermostatSensors) {
+  auto path = writeFile("t.yaml", R"(supla_server: x
+supla_email: a@b.pl
+thermostat_sensors:
+  - "Głowica salon = Czujnik salon"
+  - 0xa4c1380000000001=0x00158d0001a2b3c4
+)");
+  AppConfig config;
+  std::string error;
+  ASSERT_TRUE(load(path, &config, &error)) << error;
+  using Pairs = std::vector<std::pair<std::string, std::string>>;
+  EXPECT_EQ(config.mqtt.thermostatSensors,
+            (Pairs{{"Głowica salon", "Czujnik salon"},
+                   {"0xa4c1380000000001", "0x00158d0001a2b3c4"}}));
+
+  env_ = {{"Z2S_SUPLA_SERVER", "x"},
+          {"Z2S_SUPLA_EMAIL", "a@b.pl"},
+          {"Z2S_THERMOSTAT_SENSORS", "A=B, C=D"}};
+  AppConfig fromEnv;
+  ASSERT_TRUE(load("", &fromEnv, &error)) << error;
+  EXPECT_EQ(fromEnv.mqtt.thermostatSensors, (Pairs{{"A", "B"}, {"C", "D"}}));
+
+  env_["Z2S_THERMOSTAT_SENSORS"] = "A=B, only a name";
+  EXPECT_FALSE(load("", &fromEnv, &error));
+  EXPECT_NE(error.find("thermostat_sensors"), std::string::npos);
+}

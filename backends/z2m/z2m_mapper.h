@@ -33,6 +33,11 @@ struct Binding {
   // of watering timers); false: a countdown started after turning on
   // ("countdown" of plugs and switches).
   bool timerBeforeOn = false;
+  // Siren only (property = "siren_on", a relay): the property selecting the
+  // sound ("alarm_sound_type") and the sound this channel plays. The channel
+  // with an empty `sound` plays the sound currently set on the device.
+  std::string soundProperty;
+  std::string sound;
   // ElectricityMeter only (property = "energy"); empty when not exposed.
   std::string powerProperty;
   std::string voltageProperty;
@@ -48,6 +53,12 @@ struct Binding {
   std::string presetProgram;    // "schedule" or "program": own schedule
   std::string runningProperty;  // "running_state"
   std::string valveProperty;    // "position" of radiator heads
+  // Room temperature from another sensor (option thermostat_sensors):
+  // "external_temperature_input", and the property switching the device to
+  // it ("sensor") with its value ("external"). Empty when not supported.
+  std::string externalTemperatureProperty;
+  std::string sensorSelectProperty;
+  std::string sensorSelectExternal;
   // Light only (property = "state", "state_l1"...); empty when the light
   // has no such feature.
   std::string brightnessProperty;  // "brightness"
@@ -98,6 +109,19 @@ std::vector<std::pair<std::string, uint32_t>> extractActions(
 std::vector<nlohmann::json> buildCommand(const Device &device,
                                          const std::string &channelKey,
                                          const ChannelCommand &command);
+
+// Thermostat binding of a device that can take the room temperature from
+// another sensor (option thermostat_sensors), or nullptr.
+const Binding *externalTemperatureBinding(const Device &device);
+
+// Builds the payload for "<base>/<thermostat>/set" passing `temperature`
+// (from the paired room sensor) to a thermostat; `thermostatState` is its
+// last state payload (null when unknown). It also switches the thermostat
+// to the external sensor while its state does not say so. Empty when the
+// thermostat does not support it.
+std::optional<nlohmann::json> buildExternalTemperature(
+    const Device &thermostat, double temperature,
+    const nlohmann::json &thermostatState);
 
 // Parses "<base>/<friendly_name>/availability" and "<base>/bridge/state"
 // payloads: {"state":"online"} or legacy plain "online"/"offline".

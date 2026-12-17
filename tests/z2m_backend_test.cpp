@@ -176,3 +176,76 @@ TEST(Z2mBackendTest, ButtonActionsOnlyFromLiveMessages) {
   backend.handleMessage("zigbee2mqtt/bridge/devices", devices.dump());
   EXPECT_EQ(listener.actions.size(), 1u);
 }
+
+TEST(Z2mBackendTest, SirenStateIsAskedForThroughItsSound) {
+  CapturingBackend backend(MqttConfig{});
+  backend.handleConnection(true);
+  nlohmann::json devices = nlohmann::json::parse(R"([{
+    "ieee_address": "0xa4c1380000000090",
+    "friendly_name": "Syrena",
+    "type": "EndDevice",
+    "interview_completed": true,
+    "definition": {"vendor": "SONOFF", "model": "SNZB-09P", "exposes": [
+      {"type": "binary", "name": "siren_on", "property": "siren_on",
+       "access": 2, "value_on": "ON", "value_off": "OFF"},
+      {"type": "enum", "name": "alarm_sound_type",
+       "property": "alarm_sound_type", "access": 7,
+       "values": ["siren_classic", "chime_doorbell"]}]}
+  }])");
+  backend.handleMessage("zigbee2mqtt/bridge/devices", devices.dump());
+  backend.requestState("0xa4c1380000000090");
+  ASSERT_EQ(backend.published.size(), 1u);
+  EXPECT_EQ(backend.published[0].topic, "zigbee2mqtt/Syrena/get");
+  EXPECT_EQ(backend.published[0].payload, R"({"alarm_sound_type":""})");
+}
+
+TEST(Z2mBackendTest, RoomSensorTemperatureGoesToThermostat) {
+  MqttConfig config;
+  config.thermostatSensors = {{"Glowica", "0x00158D0001A2B3C4"},
+                              {"Glowica", "Brak"}};
+  CapturingBackend backend(config);
+  backend.handleConnection(true);
+  nlohmann::json devices = loadTestJson("bridge_devices.json");
+  devices.push_back(nlohmann::json::parse(R"({
+    "ieee_address": "0x54ef441000000001",
+    "friendly_name": "Glowica",
+    "type": "EndDevice",
+    "interview_completed": true,
+    "definition": {"vendor": "Aqara", "model": "SRTS-A01", "exposes": [
+      {"type": "climate", "features": [
+        {"type": "numeric", "name": "occupied_heating_setpoint",
+         "property": "occupied_heating_setpoint", "access": 7},
+        {"type": "numeric", "name": "local_temperature",
+         "property": "local_temperature", "access": 5},
+        {"type": "enum", "name": "system_mode", "property": "system_mode",
+         "access": 7, "values": ["off", "heat"]}]},
+      {"type": "enum", "name": "sensor", "property": "sensor", "access": 7,
+       "values": ["internal", "external"]},
+      {"type": "numeric", "name": "external_temperature_input",
+       "property": "external_temperature_input", "access": 7}]}
+  })"));
+  backend.handleMessage("zigbee2mqtt/bridge/devices", devices.dump());
+  // A replayed (retained) reading is not passed on.
+  backend.handleMessage("zigbee2mqtt/Salon/czujnik", R"({"temperature":20.5})",
+                        true);
+  EXPECT_TRUE(backend.published.empty());
+
+  backend.handleMessage("zigbee2mqtt/Salon/czujnik",
+                        R"({"temperature":21.2,"humidity":40})");
+  ASSERT_EQ(backend.published.size(), 1u);
+  EXPECT_EQ(backend.published[0].topic, "zigbee2mqtt/Glowica/set");
+  EXPECT_EQ(backend.published[0].payload,
+            R"({"external_temperature_input":21.2,"sensor":"external"})");
+
+  // Once the head uses the external sensor, only the temperature is sent.
+  backend.handleMessage("zigbee2mqtt/Glowica", R"({"sensor":"external"})");
+  backend.handleMessage("zigbee2mqtt/Salon/czujnik", R"({"humidity":41})");
+  backend.handleMessage("zigbee2mqtt/Salon/czujnik", R"({"temperature":21})");
+  ASSERT_EQ(backend.published.size(), 2u);
+  EXPECT_EQ(backend.published[1].payload,
+            R"({"external_temperature_input":21.0})");
+  // The same temperature again (with another humidity) is not repeated.
+  backend.handleMessage("zigbee2mqtt/Salon/czujnik",
+                        R"({"temperature":21,"humidity":42})");
+  EXPECT_EQ(backend.published.size(), 2u);
+}

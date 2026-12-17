@@ -1088,3 +1088,142 @@ TEST(Z2mMapperTest, OnOffRemoteWithArrows) {
       extractActions(d, json::parse(R"({"action":"arrow_left_release"})"))
           .empty());
 }
+
+namespace {
+
+// SONOFF SNZB-09P (exposes as in zigbee2mqtt, chime sounds shortened).
+json siren() {
+  return deviceWithExposes(json::parse(R"([
+    {"type": "binary", "name": "siren_on", "property": "siren_on",
+     "access": 2, "value_on": "ON", "value_off": "OFF"},
+    {"type": "enum", "name": "power_supply_mode",
+     "property": "power_supply_mode", "access": 1,
+     "values": ["battery", "external"]},
+    {"type": "numeric", "name": "battery", "property": "battery",
+     "unit": "%", "access": 1},
+    {"type": "binary", "name": "alarm_sound_enable",
+     "property": "alarm_sound_enable", "access": 7,
+     "value_on": "ON", "value_off": "OFF"},
+    {"type": "binary", "name": "tamper", "property": "tamper",
+     "access": 1, "value_on": true, "value_off": false},
+    {"type": "enum", "name": "alarm_sound_type",
+     "property": "alarm_sound_type", "access": 7,
+     "values": ["siren_classic", "chime_doorbell", "new_sound"]},
+    {"type": "numeric", "name": "alarm_duration",
+     "property": "alarm_duration", "unit": "s", "access": 7,
+     "value_min": 1, "value_max": 900}
+  ])"));
+}
+
+}  // namespace
+
+TEST(Z2mMapperTest, SirenHasChannelPerSound) {
+  auto devices = parseBridgeDevices(json::array({siren()}));
+  ASSERT_EQ(devices.size(), 1u);
+  const Device &d = devices[0];
+  ASSERT_EQ(d.descriptor.channels.size(), 4u);
+  const auto &ch = d.descriptor.channels;
+  EXPECT_EQ(ch[0].key, "siren_on");
+  EXPECT_EQ(ch[0].caption, "syrena");
+  EXPECT_EQ(ch[1].key, "siren_on:siren_classic");
+  EXPECT_EQ(ch[1].caption, "syrena: syrena klasyczna");
+  EXPECT_EQ(ch[2].key, "siren_on:chime_doorbell");
+  EXPECT_EQ(ch[2].caption, "syrena: dzwonek do drzwi");
+  EXPECT_EQ(ch[3].key, "siren_on:new_sound");
+  EXPECT_EQ(ch[3].caption, "syrena: new_sound");
+  for (const auto &c : ch) {
+    EXPECT_EQ(c.kind, ChannelKind::Relay);
+    EXPECT_EQ(c.defaultFunction, SUPLA_CHANNELFNC_POWERSWITCH);
+    EXPECT_EQ(c.countdownMaxMs, 0u);  // alarm_duration is not a timer
+  }
+
+  // The sound channel sets its sound in the same message, before turning
+  // the siren on.
+  ChannelCommand on;
+  on.type = ChannelCommand::Type::TurnOn;
+  auto cmd = buildCommand(d, "siren_on:chime_doorbell", on);
+  ASSERT_EQ(cmd.size(), 1u);
+  EXPECT_EQ(cmd[0].dump(),
+            R"({"alarm_sound_type":"chime_doorbell","siren_on":"ON"})");
+  cmd = buildCommand(d, "siren_on", on);
+  ASSERT_EQ(cmd.size(), 1u);
+  EXPECT_EQ(cmd[0].dump(), R"({"siren_on":"ON"})");
+  ChannelCommand off;
+  off.type = ChannelCommand::Type::TurnOff;
+  cmd = buildCommand(d, "siren_on:siren_classic", off);
+  ASSERT_EQ(cmd.size(), 1u);
+  EXPECT_EQ(cmd[0].dump(), R"({"siren_on":"OFF"})");
+}
+
+TEST(Z2mMapperTest, SirenStateFollowsSound) {
+  auto devices = parseBridgeDevices(json::array({siren()}));
+  ASSERT_EQ(devices.size(), 1u);
+  auto value = [&](const json &payload, const std::string &key) {
+    for (const auto &[k, s] : extractStates(devices[0], payload)) {
+      if (k == key) return s.primary;
+    }
+    return -1.0;
+  };
+  json payload = json::parse(
+      R"({"siren_on":"ON","alarm_sound_type":"chime_doorbell","battery":90})");
+  EXPECT_EQ(value(payload, "siren_on"), 1);
+  EXPECT_EQ(value(payload, "siren_on:chime_doorbell"), 1);
+  EXPECT_EQ(value(payload, "siren_on:siren_classic"), 0);
+  payload["siren_on"] = "OFF";
+  EXPECT_EQ(value(payload, "siren_on"), 0);
+  EXPECT_EQ(value(payload, "siren_on:chime_doorbell"), 0);
+  // zigbee2mqtt has no "siren_on" until the siren sounded once.
+  payload = json::parse(R"({"alarm_sound_type":"siren_classic"})");
+  EXPECT_EQ(value(payload, "siren_on"), 0);
+  EXPECT_EQ(value(payload, "siren_on:siren_classic"), 0);
+}
+
+TEST(Z2mMapperTest, SirenWithoutSoundsHasOneChannel) {
+  json dev = siren();
+  json &exposes = dev["definition"]["exposes"];
+  exposes.erase(5);
+  auto devices = parseBridgeDevices(json::array({dev}));
+  ASSERT_EQ(devices.size(), 1u);
+  ASSERT_EQ(devices[0].descriptor.channels.size(), 1u);
+  EXPECT_EQ(devices[0].descriptor.channels[0].key, "siren_on");
+}
+
+TEST(Z2mMapperTest, ExternalTemperatureForHeadsWithRemoteSensor) {
+  // A head without a remote sensor input.
+  auto plain = parseBridgeDevices(json::array({radiatorHead()}));
+  ASSERT_EQ(plain.size(), 1u);
+  EXPECT_EQ(externalTemperatureBinding(plain[0]), nullptr);
+  EXPECT_FALSE(buildExternalTemperature(plain[0], 21, json()));
+
+  // Aqara SRTS-A01.
+  json head = radiatorHead();
+  json &exposes = head["definition"]["exposes"];
+  exposes.push_back(json::parse(R"({"type": "enum", "name": "sensor",
+      "property": "sensor", "access": 3, "values": ["internal", "external"]})"));
+  exposes.push_back(json::parse(R"({"type": "numeric",
+      "name": "external_temperature_input",
+      "property": "external_temperature_input", "unit": "°C", "access": 7,
+      "value_min": 0, "value_max": 55})"));
+  auto devices = parseBridgeDevices(json::array({head}));
+  ASSERT_EQ(devices.size(), 1u);
+  const Device &d = devices[0];
+  // The channel layout does not change.
+  ASSERT_EQ(d.descriptor.channels.size(), 2u);
+  ASSERT_NE(externalTemperatureBinding(d), nullptr);
+
+  // Unknown or internal sensor: switched to the external one, after the
+  // temperature is set.
+  auto set = buildExternalTemperature(d, 21.37, json());
+  ASSERT_TRUE(set);
+  EXPECT_EQ(set->dump(),
+            R"({"external_temperature_input":21.4,"sensor":"external"})");
+  set = buildExternalTemperature(d, 21.37,
+                                 json::parse(R"({"sensor":"internal"})"));
+  ASSERT_TRUE(set);
+  EXPECT_TRUE(set->contains("sensor"));
+  set =
+      buildExternalTemperature(d, 19, json::parse(R"({"sensor":"external"})"));
+  ASSERT_TRUE(set);
+  EXPECT_EQ(set->dump(), R"({"external_temperature_input":19.0})");
+  EXPECT_FALSE(buildExternalTemperature(d, NAN, json()));
+}

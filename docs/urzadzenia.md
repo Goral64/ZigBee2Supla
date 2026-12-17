@@ -27,6 +27,7 @@ udostępnia. Przy ZHA zasady są te same, różnice opisuje [zha.md](zha.md).
 | `flow` (m³/h, np. zawór SONOFF SWV) | pomiar ogólny „przepływ” |
 | `current_device_status` (zawór SONOFF SWV) | czujnik zalania „wyciek” i czujnik binarny „brak wody” |
 | `action` (przyciski, piloty) | wyzwalacz akcji, osobny kanał na każdy przycisk |
+| `siren_on` (syrena SONOFF SNZB-09P) | przekaźnik „syrena” i osobny przekaźnik na każdy dźwięk |
 | `climate` z `current_heating_setpoint` albo `occupied_heating_setpoint` (głowice, termostaty) | termometr + termostat |
 
 Oprócz tego każdy kanał pokazuje stan urządzenia: baterię, zasilanie
@@ -219,6 +220,45 @@ Ograniczenia:
 * głowice bateryjne nie odpowiadają na pytanie o stan, więc ich termostat
   jest w Supli offline do pierwszego raportu urządzenia (zwykle kilka
   minut); po restarcie mostka pokazuje ostatni zapisany stan.
+
+### Temperatura z czujnika w pokoju
+
+Głowica mierzy temperaturę tuż przy grzejniku. Jeśli w pokoju jest osobny
+czujnik ZigBee, mostek może przekazywać głowicy jego odczyty. W Supli tego
+nie ustawisz, bo każde urządzenie ZigBee jest tam osobnym urządzeniem,
+a termostat korzysta tylko z termometru swojego urządzenia. Pary podaje
+się w opcji `thermostat_sensors`:
+
+```yaml
+thermostat_sensors:
+  - Głowica salon=Czujnik salon
+  - Głowica sypialnia=0x00158d0001a2b3c4
+```
+
+Na razie działa to z głowicami, które same przyjmują temperaturę z
+zewnątrz (`external_temperature_input` i wybór czujnika `sensor`, np.
+Aqara SRTS-A01). Mostek przełącza głowicę na czujnik zewnętrzny i wysyła
+jej każdą zmianę temperatury z czujnika (tę samą najwyżej co pół
+godziny, żeby oszczędzać baterię głowicy). Termometr termostatu w Supli pokazuje
+wtedy temperaturę, według której głowica reguluje. Dla innych głowic
+mostek wypisuje w logu ostrzeżenie i nic nie zmienia. Opcja działa tylko
+z zigbee2mqtt.
+
+## Syrena
+
+Syrena SONOFF SNZB-09P (`siren_on`) dostaje przekaźnik „syrena”, który
+włącza alarm z dźwiękiem ustawionym w urządzeniu, i osobny przekaźnik na
+każdy dźwięk, jaki zna (`alarm_sound_type`, np. „syrena: dzwonek do
+drzwi”). Reakcje i sceny w Supli umieją tylko włączać i wyłączać kanały,
+więc różne dźwięki to różne kanały: np. czujnik zalania włącza „syrena:
+syrena alarmowa”, a kontaktron drzwi „syrena: dzwonek do drzwi”.
+Wyłączenie któregokolwiek kanału wyłącza syrenę.
+
+Kanał dźwięku ustawia ten dźwięk w syrenie i zostaje on ustawiony także
+później, więc zwykły kanał „syrena” gra potem ostatnio użyty. Głośność,
+czas trwania i światło ustawia się w zigbee2mqtt. Syrena z firmware 1.1.9
+i nowszym sama zgłasza koniec alarmu; ze starszym kanał zostaje włączony
+w Supli, choć syrena już ucichła, dopóki go nie wyłączysz.
 
 ## Bateria i sygnał
 

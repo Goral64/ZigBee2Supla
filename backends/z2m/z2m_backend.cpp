@@ -4,6 +4,8 @@
 
 #include <mosquitto.h>
 
+#include <cctype>
+
 #include "z2s/log.h"
 
 namespace z2s::z2m {
@@ -190,6 +192,7 @@ void Z2mBackend::handleDeviceState(const std::string &friendlyName,
   json parsed = json::parse(payload, nullptr, false);
   if (parsed.is_discarded() || !parsed.is_object()) return;
   const Device &device = devices_.at(idIt->second);
+  if (live) passTemperature(device.descriptor.id, parsed);
   if (listener_ == nullptr) return;
   for (const auto &[key, state] : extractStates(device, parsed)) {
     listener_->onChannelState(device.descriptor.id, key, state);
@@ -201,6 +204,73 @@ void Z2mBackend::handleDeviceState(const std::string &friendlyName,
     for (const auto &[key, action] : extractActions(device, parsed)) {
       listener_->onChannelAction(device.descriptor.id, key, action);
     }
+  }
+}
+
+std::string Z2mBackend::findDevice(const std::string &nameOrIeee) const {
+  auto byName = friendlyNameToId_.find(nameOrIeee);
+  if (byName != friendlyNameToId_.end()) return byName->second;
+  std::string ieee;
+  for (char c : nameOrIeee) {
+    if (c == ':') continue;
+    ieee.push_back(
+        static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+  }
+  if (ieee.rfind("0x", 0) != 0) ieee = "0x" + ieee;
+  return devices_.count(ieee) != 0 ? ieee : "";
+}
+
+void Z2mBackend::resolveThermostatSensors() {
+  sensorThermostats_.clear();
+  for (const auto &[thermostatRef, sensorRef] : config_.thermostatSensors) {
+    std::string thermostat = findDevice(thermostatRef);
+    std::string sensor = findDevice(sensorRef);
+    if (thermostat.empty() || sensor.empty()) {
+      Z2S_LOG_WARNING(
+          "thermostat_sensors: device not found: %s",
+          thermostat.empty() ? thermostatRef.c_str() : sensorRef.c_str());
+      continue;
+    }
+    if (externalTemperatureBinding(devices_.at(thermostat)) == nullptr) {
+      Z2S_LOG_WARNING(
+          "thermostat_sensors: %s cannot take the temperature from another "
+          "sensor",
+          thermostatRef.c_str());
+      continue;
+    }
+    sensorThermostats_[sensor].push_back(thermostat);
+  }
+}
+
+void Z2mBackend::passTemperature(const std::string &sensorId,
+                                 const json &state) {
+  auto it = sensorThermostats_.find(sensorId);
+  if (it == sensorThermostats_.end()) return;
+  if (!state.contains("temperature") || !state["temperature"].is_number()) {
+    return;
+  }
+  const double temperature = state["temperature"].get<double>();
+  for (const auto &thermostatId : it->second) {
+    const Device &thermostat = devices_.at(thermostatId);
+    json thermostatState;
+    auto last = lastState_.find(thermostat.friendlyName);
+    if (last != lastState_.end()) {
+      thermostatState = json::parse(last->second, nullptr, false);
+    }
+    auto set =
+        buildExternalTemperature(thermostat, temperature, thermostatState);
+    if (!set || !mqttConnected_) continue;
+    // Sensors repeat the temperature in every message (e.g. a humidity
+    // change); battery powered heads get it again only after a while.
+    const auto now = std::chrono::steady_clock::now();
+    const std::string payload = set->dump();
+    auto &sent = sentTemperatures_[thermostatId];
+    if (payload == sent.payload && now - sent.at < std::chrono::minutes(30)) {
+      continue;
+    }
+    sent = {payload, now};
+    publish(config_.baseTopic + "/" + thermostat.friendlyName + "/set",
+            payload);
   }
 }
 
@@ -227,6 +297,7 @@ void Z2mBackend::handleDeviceList(const std::string &payload) {
   }
   Z2S_LOG_INFO("zigbee2mqtt: %zu of %zu device(s) can be bridged",
                devices_.size(), deviceCount_);
+  resolveThermostatSensors();
   // Tell the user which devices are left out because of their kind.
   std::map<std::string, std::string> skipped;  // kind -> names
   for (const auto &dev : parsed) {
@@ -266,7 +337,13 @@ void Z2mBackend::requestState(const std::string &deviceId) {
   // their current state.
   json get = json::object();
   for (const auto &b : device.bindings) {
-    if (b.spec.kind == ChannelKind::Relay) get[b.property] = "";
+    if (b.spec.kind != ChannelKind::Relay) continue;
+    if (b.property == "siren_on") {
+      // "siren_on" cannot be read; any answer brings the whole state.
+      if (!b.soundProperty.empty()) get[b.soundProperty] = "";
+      continue;
+    }
+    get[b.property] = "";
   }
   if (!get.empty()) {
     publish(config_.baseTopic + "/" + device.friendlyName + "/get", get.dump());
