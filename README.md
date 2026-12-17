@@ -73,7 +73,9 @@ pojawią się w Supli jako nowe.
    i uruchom dodatek.
 
 `identities.json` jest w katalogu `/addon_configs/<slug dodatku>/`;
-uwzględnij go w kopii zapasowej Home Assistant.
+uwzględnij go w kopii zapasowej Home Assistant. Krótki opis opcji jest
+w formularzu konfiguracji, a pierwsze kroki w zakładce Dokumentacja
+dodatku.
 
 ### Docker
 
@@ -127,7 +129,7 @@ wartość z pliku (np. hasło z sekretu Dockera).
 | `source` | `z2m` | skąd brać urządzenia: `z2m` (zigbee2mqtt) albo `zha` (ZHA w Home Assistant, [docs/zha.md](docs/zha.md)) |
 | `supla_server` | – | adres serwera Supli, np. `svr12.supla.org` |
 | `supla_email` | – | e-mail konta Supla |
-| `supla_security_level` | `0` | `0` – certyfikat CA Supli (Supla Cloud), `3` – przypięty certyfikat z `supla_ca_file` (własny serwer), `1` – inny CA z `supla_ca_file`, `2` – bez weryfikacji (tylko zaufana sieć lokalna); zob. [docs/docker.md](docs/docker.md#5-certyfikat-serwera) |
+| `supla_security_level` | `0` | `0` – Supla Cloud, `3` – własny serwer z przypiętym certyfikatem z `supla_ca_file`; pozostałe poziomy w [docs/docker.md](docs/docker.md#5-certyfikat-serwera) |
 | `supla_ca_file` | | plik PEM (dla poziomów `1` i `3`) |
 | `supla_port` | `2016` | port serwera Supli |
 | `supla_proto_version` | `28` | wersja protokołu Supli (28–29) |
@@ -169,8 +171,9 @@ w sieci ponad 100 urządzeń:
 | termostaty | głowice Tuya TS0601, termostat ścienny Moes BHT-002 |
 
 Użytkownicy sprawdzili jeszcze m.in. czujniki IKEA BADRING, PARASOLL
-i VALLHORN E2134, SONOFF SNZB-02D, termostat Avatto ZWT198 i pilot
-STYRBAR (przyciski włącz i wyłącz).
+i VALLHORN E2134, SONOFF SNZB-02D, termostat Avatto ZWT198, pilot
+STYRBAR (przyciski włącz i wyłącz), syrenę SONOFF SNZB-09P i głowicę
+Aqara SRTS-A01 z temperaturą z czujnika w pokoju.
 
 Czujniki temperatury, wilgotności i ciśnienia, piloty wieloprzyciskowe,
 czujniki dymu, gazu i CO oraz światła z kolorem są sprawdzone tylko

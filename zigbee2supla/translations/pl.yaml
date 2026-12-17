@@ -1,0 +1,67 @@
+configuration:
+  source:
+    name: Źródło urządzeń
+    description: >-
+      z2m – zigbee2mqtt, zha – ZHA w Home Assistant.
+  supla_server:
+    name: Serwer Supli
+    description: >-
+      Adres serwera, np. svr12.supla.org (widoczny w Supla Cloud), albo adres
+      własnego serwera.
+  supla_email:
+    name: E-mail konta Supla
+  supla_security_level:
+    name: Weryfikacja certyfikatu serwera
+    description: >-
+      0 – Supla Cloud. 3 – własny serwer (supla-docker), przypięty certyfikat
+      z pola „Plik certyfikatu”. 1 – inny CA, 2 – bez weryfikacji (tylko
+      zaufana sieć).
+  supla_ca_file:
+    name: Plik certyfikatu
+    description: >-
+      Ścieżka do pliku PEM dla poziomów 1 i 3, np.
+      /config/supla-server.crt (katalog dodatku w /addon_configs).
+  supla_port:
+    name: Port serwera Supli
+    description: Domyślnie 2016.
+  z2m_base_topic:
+    name: Temat bazowy zigbee2mqtt
+    description: Domyślnie zigbee2mqtt.
+  mqtt_host:
+    name: Broker MQTT
+    description: >-
+      Puste = broker z dodatku Mosquitto. Wypełnij tylko przy innym brokerze.
+  mqtt_port:
+    name: Port brokera MQTT
+  mqtt_username:
+    name: Użytkownik MQTT
+  mqtt_password:
+    name: Hasło MQTT
+  mqtt_client_id:
+    name: Identyfikator klienta MQTT
+    description: >-
+      Zmień tylko, gdy przy jednym brokerze działają dwa mostki.
+  max_parallel_connects:
+    name: Równoczesne połączenia
+    description: Ile urządzeń łączy się z Suplą jednocześnie.
+  log_level:
+    name: Poziom logowania
+  ha_disable_supla_duplicates:
+    name: Wyłączaj duplikaty z Supli
+    description: >-
+      Gdy w Supla Cloud jest włączone MQTT, urządzenia trafiają do Home
+      Assistant drugi raz, jako urządzenia Supli. Mostek wyłącza te kopie.
+  include:
+    name: Tylko te urządzenia
+    description: >-
+      Nazwy z zigbee2mqtt/ZHA albo adresy IEEE, każde osobnym wpisem. Pusta
+      lista = wszystkie.
+  exclude:
+    name: Pomijane urządzenia
+    description: Nazwy albo adresy IEEE, każde osobnym wpisem.
+  thermostat_sensors:
+    name: Głowice z czujnikiem w pokoju
+    description: >-
+      Każda para osobnym wpisem: głowica=czujnik, np. Głowica salon=Czujnik
+      salon. Nazwy dokładnie jak w zigbee2mqtt albo adresy IEEE. Tylko
+      zigbee2mqtt.
