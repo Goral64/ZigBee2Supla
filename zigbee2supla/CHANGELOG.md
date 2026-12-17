@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.4.8
+
+- Syrena SONOFF SNZB-09P: kanał „syrena” i osobny kanał na każdy dźwięk,
+  żeby reakcje i sceny w Supli mogły puszczać różne dźwięki.
+- Nowa opcja `thermostat_sensors`: głowica może brać temperaturę
+  z czujnika w pokoju (`głowica=czujnik`). Na razie dla głowic
+  z wejściem na czujnik zewnętrzny, np. Aqara SRTS-A01.
+
 ## 0.4.7
 
 - Protokół Supli zaktualizowany do wersji z supla-device v26.12. Mostek
