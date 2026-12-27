@@ -244,6 +244,10 @@ ctest --preset debug
 Bez konta Supli można testować z udawanym serwerem
 `tools/fake_supla_server.py`.
 
+## Wsparcie
+
+Jeśli projekt Ci się przydał, możesz [postawić mi kawę](https://buycoffee.to/goral64).
+
 ## Licencja
 
 GPL-2.0-or-later, jak supla-device, z którego pochodzi kod protokołu.
